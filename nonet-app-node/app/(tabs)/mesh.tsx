@@ -5,7 +5,7 @@ import { useBle } from '@/contexts/BleContext';
 import { MessageKind } from '@/lib/mesh';
 
 export default function MeshScreen(): React.JSX.Element {
-  const { hasInternet, isGateway, radioOn, setRadioOn, problem, activity } = useBle();
+  const { hasInternet, isGateway, radioOn, setRadioOn, problem, activity, getNote } = useBle();
 
   let role = 'Offline: passing payments between nearby phones.';
   if (isGateway) role = 'Online: submitting nearby payments to the blockchain.';
@@ -43,6 +43,7 @@ export default function MeshScreen(): React.JSX.Element {
                   ? 'Broadcasting'
                   : 'Not broadcasting'}
             </Text>
+            {getNote(item.id) && <Text selectable>{getNote(item.id)}</Text>}
           </Card.Content>
         </Card>
       ))}

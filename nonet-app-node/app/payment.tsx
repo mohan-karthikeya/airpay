@@ -87,6 +87,7 @@ export default function PaymentPage(): React.JSX.Element {
             Amount: {formatUnits(payment.value, TOKEN_DECIMALS)} {CONTRACT_CONFIG.TOKEN_SYMBOL}
           </Text>
           <Text>Network: {CONTRACT_CONFIG.NETWORK_NAME}</Text>
+          <Text selectable>Payment ID: {id}</Text>
           <Text selectable>To: {payment.to}</Text>
           <Text>Expires: {new Date(payment.validBefore * 1000).toLocaleTimeString()}</Text>
           {txHash && <Text selectable>Transaction: {txHash}</Text>}

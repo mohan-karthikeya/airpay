@@ -13,11 +13,11 @@ import { isSignedBySender } from './sign.ts';
 export type SubmitResult =
   | { result: 'mined'; txHash: string }
   /** The contract refuses it, for example because the sender has no tokens. */
-  | { result: 'refused' }
+  | { result: 'refused'; reason?: string }
   /** Already on the blockchain, probably through another gateway. */
   | { result: 'already-used' }
   /** Could not reach the network. Try again later. */
-  | { result: 'unavailable' };
+  | { result: 'unavailable'; reason?: string };
 
 export interface Chain {
   readonly chainId: number;
@@ -56,6 +56,9 @@ const MAX_CLAIMS = 20;
 /** Limits how many of other people's payments wait here to be submitted. */
 const MAX_WAITING = 100;
 const RECEIPT_LIFETIME = 60 * 60;
+const MAX_NOTES = 200;
+
+const describe = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 interface Tracked {
   sent: SentPayment;
@@ -69,6 +72,7 @@ export class PaymentService {
   private readonly onChange: () => void;
   private tracked = new Map<string, Tracked>();
   private toSubmit = new Map<string, Payment>();
+  private notes = new Map<string, string>();
   private online = false;
   private submitting = false;
   private checking = false;
@@ -78,6 +82,20 @@ export class PaymentService {
     this.chain = chain;
     this.now = now;
     this.onChange = onChange;
+  }
+
+  /** What this phone last did with a message, or why it could not, for display. */
+  note(id: string): string | undefined {
+    return this.notes.get(id);
+  }
+
+  private setNote(id: string, note: string): void {
+    if (this.notes.get(id) === note) return;
+    if (!this.notes.has(id) && this.notes.size >= MAX_NOTES) {
+      this.notes.delete(this.notes.keys().next().value!);
+    }
+    this.notes.set(id, note);
+    this.onChange();
   }
 
   /** Starts sending a signed payment. Returns its ID. */
@@ -115,9 +133,10 @@ export class PaymentService {
     try {
       if (message.kind === MessageKind.Payment) await this.handlePayment(message);
       else await this.handleReceipt(message);
-    } catch {
+    } catch (error) {
       // Not a valid payment or receipt, so do not pass it on.
       this.node.stop(message.id);
+      this.setNote(message.id, `Rejected: ${describe(error)}`);
     }
   }
 
@@ -144,7 +163,8 @@ export class PaymentService {
       payment.chainId !== this.chain.chainId ||
       payment.contractAddress.toLowerCase() !== this.chain.contractAddress.toLowerCase()
     ) {
-      return; // Valid, but for another token. Relay it without submitting it.
+      this.setNote(message.id, 'For another token, so only passing it on');
+      return;
     }
     if (this.toSubmit.size >= MAX_WAITING) {
       const oldest = [...this.toSubmit.keys()].find((id) => !this.tracked.has(id));
@@ -186,10 +206,26 @@ export class PaymentService {
           continue;
         }
         if (!this.online || !this.chain.canSubmit) continue;
-        const outcome = await this.chain.submit(payment);
-        if (outcome.result === 'unavailable') continue;
+        this.setNote(id, 'Submitting to the blockchain');
+        // An unexpected error must not stop us relaying a valid payment.
+        const outcome = await this.chain
+          .submit(payment)
+          .catch((error): SubmitResult => ({ result: 'unavailable', reason: describe(error) }));
+        if (outcome.result === 'unavailable') {
+          this.setNote(id, `Could not submit, will try again: ${outcome.reason ?? 'no connection'}`);
+          continue;
+        }
         this.toSubmit.delete(id);
-        if (outcome.result === 'already-used') continue;
+        if (outcome.result === 'already-used') {
+          this.setNote(id, 'Already on the blockchain');
+          continue;
+        }
+        this.setNote(
+          id,
+          outcome.result === 'mined'
+            ? `Submitted: ${outcome.txHash}`
+            : `Refused by the blockchain: ${outcome.reason ?? 'no reason given'}`
+        );
         const txHash = outcome.result === 'mined' ? outcome.txHash : undefined;
         const own = this.tracked.get(id);
         if (own) await this.addClaim(own, txHash);

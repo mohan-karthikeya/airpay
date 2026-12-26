@@ -22,6 +22,8 @@ interface BleContextType {
   /** The latest Bluetooth problem, or null. */
   problem: string | null;
   activity: MeshActivity[];
+  /** What this phone last did with a message, or why it could not. */
+  getNote: (id: string) => string | undefined;
   pay: (payment: Payment) => string;
   getPayment: (id: string) => SentPayment | undefined;
   stopSending: (id: string) => void;
@@ -118,6 +120,7 @@ export const BleProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setRadioOn,
       problem,
       activity: node.list(),
+      getNote: (id) => service.note(id),
       pay: (payment) => service.pay(payment),
       getPayment: (id) => service.get(id),
       stopSending: (id) => service.stopSending(id),

@@ -13,6 +13,7 @@ const contractInterface = new Interface([
   'function transferWithAuthorization(address from, address to, uint256 value, uint256 validAfter, uint256 validBefore, bytes32 nonce, bytes signature)',
   'event AuthorizationUsed(address indexed authorizer, bytes32 indexed nonce)',
   'event Transfer(address indexed from, address indexed to, uint256 value)',
+  'error ERC20InsufficientBalance(address sender, uint256 balance, uint256 needed)',
 ]);
 
 export interface FlowConfig {
@@ -24,6 +25,11 @@ export interface FlowConfig {
 export interface FlowChain extends Chain {
   /** This phone's own wallet, which pays the fees when it submits payments. */
   setWallet(privateKey: string | null): void;
+}
+
+/** The short, readable part of an ethers error. */
+function reasonOf(error: any): string {
+  return error?.revert?.name ?? error?.reason ?? error?.error?.message ?? error?.shortMessage ?? error?.message ?? String(error);
 }
 
 /** True only if the transaction succeeded and moved exactly this payment. */
@@ -64,7 +70,7 @@ export function createFlowChain(config: FlowConfig): FlowChain {
   const unfinished = new Map<string, string>();
 
   const submit = async (payment: Payment): Promise<SubmitResult> => {
-    if (!wallet) return { result: 'unavailable' };
+    if (!wallet) return { result: 'unavailable', reason: 'this phone has no wallet' };
     // Not the nonce alone: another sender may have copied it.
     const key = `${payment.from}:${payment.nonce}`;
     const contract = new Contract(config.contractAddress, contractInterface, wallet as ContractRunner);
@@ -76,7 +82,7 @@ export function createFlowChain(config: FlowConfig): FlowChain {
       const earlier = unfinished.get(key);
       if (earlier) {
         const receipt = await provider.getTransactionReceipt(earlier);
-        if (!receipt) return { result: 'unavailable' };
+        if (!receipt) return { result: 'unavailable', reason: 'waiting for the transaction' };
         unfinished.delete(key);
         return receipt.status === 1 ? { result: 'mined', txHash: earlier } : { result: 'refused' };
       }
@@ -89,9 +95,11 @@ export function createFlowChain(config: FlowConfig): FlowChain {
       return { result: 'mined', txHash: sent.hash };
     } catch (error) {
       if (isError(error, 'INSUFFICIENT_FUNDS')) canPayFees = false;
-      if (!isError(error, 'CALL_EXCEPTION')) return { result: 'unavailable' };
+      if (!isError(error, 'CALL_EXCEPTION')) return { result: 'unavailable', reason: reasonOf(error) };
       unfinished.delete(key);
-      return { result: error.reason?.includes('nonce used') ? 'already-used' : 'refused' };
+      return error.reason?.includes('nonce used')
+        ? { result: 'already-used' }
+        : { result: 'refused', reason: reasonOf(error) };
     }
   };
 

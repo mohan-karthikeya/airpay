@@ -19,6 +19,7 @@ class FakeBlockchain {
   mined = new Map<string, string>();
   submissions = 0;
   next: SubmitResult | null = null;
+  crash: Error | null = null;
 
   phone(funded: { value: boolean }): Chain {
     return {
@@ -30,6 +31,7 @@ class FakeBlockchain {
       refresh: async () => {},
       submit: async (payment: Payment) => {
         this.submissions++;
+        if (this.crash) throw this.crash;
         if (this.next) return this.next;
         if ([...this.mined.values()].includes(payment.nonce)) return { result: 'already-used' };
         this.mined.set(REAL_HASH, payment.nonce);
@@ -172,6 +174,21 @@ test('a gateway retries after a network failure, and submits only once', async (
   assert.equal(blockchain.submissions, 2);
 });
 
+test('an unexpected error while submitting is shown, and the payment is kept', async () => {
+  const { blockchain, phone } = setup();
+  const [sender, gateway] = [phone(), phone(true)];
+  await gateway.service.setOnline(true);
+  const id = sender.service.pay(samplePayment());
+  blockchain.crash = new Error('something broke');
+  await exchange([sender, gateway]);
+  assert.match(gateway.service.note(id) ?? '', /will try again: something broke/);
+  assert.ok(gateway.node.nextFrame(NOW), 'still relaying');
+  blockchain.crash = null;
+  await gateway.service.update();
+  assert.equal(blockchain.mined.size, 1);
+  assert.match(gateway.service.note(id) ?? '', /^Submitted: 0xaa/);
+});
+
 test('two gateways cannot make a payment happen twice', async () => {
   const { blockchain, phone } = setup();
   const [left, sender, right] = [phone(true), phone(), phone(true)];
@@ -228,6 +245,7 @@ test('badly signed payments and payments for other tokens are not submitted', as
   send({ ...samplePayment(1), value: 1n });
   await exchange([{ node: attacker, service: gateway.service }, gateway]);
   assert.equal(gateway.node.nextFrame(NOW), null, 'a bad signature is not relayed');
+  assert.equal(gateway.service.note(gateway.node.list()[0].id), 'Rejected: Invalid signature');
   await gateway.service.handleMessage(send({ ...samplePayment(2), chainId: 1 }));
   assert.equal(blockchain.submissions, 0);
 });

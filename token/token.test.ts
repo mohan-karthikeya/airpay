@@ -98,6 +98,7 @@ test('a payment larger than the balance is refused without costing a fee', async
   const id = sender.service.pay(await pay('1000'));
   await exchange(sender, gateway);
   assert.equal(sender.service.get(id)?.refusalReported, true);
+  assert.match(gateway.service.note(id) ?? '', /Refused by the blockchain: ERC20InsufficientBalance/);
   assert.equal(await provider.getBalance(online.address), before);
 });
 
