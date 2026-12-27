@@ -8,6 +8,7 @@ import BleAdvertiser from 'react-native-ble-advertiser';
 import { BleManager, ScanMode } from 'react-native-ble-plx';
 import type { MeshMessage } from './message.ts';
 import type { MeshNode } from './node.ts';
+import { SCAN_CHECK_MS, shouldRestartScan } from './scan.ts';
 
 /** Company ID 0xFFFF is reserved for testing. */
 const COMPANY_ID = 0xffff;
@@ -53,27 +54,57 @@ export function startRadio(
   const manager = new BleManager();
   advertiser.setCompanyId(COMPANY_ID);
 
+  let bluetoothOn = false;
+  /** A scan error is on screen. Hearing a packet clears it. */
+  let scanProblem = false;
+  const scan = { startedAt: 0, heardAt: null as number | null, failed: false };
+
+  const startScan = async () => {
+    scan.startedAt = Date.now();
+    scan.failed = false;
+    try {
+      await manager.stopDeviceScan();
+      if (!running || !bluetoothOn) return;
+      await manager.startDeviceScan(
+        null,
+        { allowDuplicates: true, scanMode: ScanMode.LowLatency },
+        async (error, device) => {
+          if (error) {
+            scan.failed = true;
+            scanProblem = true;
+            events.onError(`Scan: ${error.message}`);
+          }
+          if (!running || !device?.manufacturerData) return;
+          const text = base64.decode(device.manufacturerData);
+          const bytes = Uint8Array.from(text, (char) => char.charCodeAt(0));
+          if (bytes[0] !== 0xff || bytes[1] !== 0xff) return;
+          if (scanProblem) events.onRecovered?.();
+          scanProblem = false;
+          scan.heardAt = Date.now();
+          const frame = bytes.slice(2);
+          events.onFrame?.(frame);
+          const message = node.receive(frame, nowSeconds());
+          if (message) events.onMessage(message);
+        }
+      );
+    } catch (error) {
+      scan.failed = true;
+      scanProblem = true;
+      if (running) events.onError(`Scan: ${describe(error)}`);
+    }
+  };
+  const scanCheck = setInterval(() => {
+    if (bluetoothOn && shouldRestartScan(scan, Date.now())) startScan();
+  }, SCAN_CHECK_MS);
+
   const state = manager.onStateChange((bluetooth) => {
-    if (bluetooth !== 'PoweredOn') {
+    bluetoothOn = bluetooth === 'PoweredOn';
+    if (!bluetoothOn) {
       events.onError(bluetooth === 'PoweredOff' ? 'Bluetooth is off' : `Bluetooth: ${bluetooth}`);
       return;
     }
     events.onRecovered?.();
-    manager.startDeviceScan(
-      null,
-      { allowDuplicates: true, scanMode: ScanMode.LowLatency },
-      (error, device) => {
-        if (error) events.onError(`Scan: ${error.message}`);
-        if (!running || !device?.manufacturerData) return;
-        const text = base64.decode(device.manufacturerData);
-        const bytes = Uint8Array.from(text, (char) => char.charCodeAt(0));
-        if (bytes[0] !== 0xff || bytes[1] !== 0xff) return;
-        const frame = bytes.slice(2);
-        events.onFrame?.(frame);
-        const message = node.receive(frame, nowSeconds());
-        if (message) events.onMessage(message);
-      }
-    );
+    startScan();
   }, true);
 
   const broadcastLoop = async () => {
@@ -113,6 +144,7 @@ export function startRadio(
 
   return () => {
     running = false;
+    clearInterval(scanCheck);
     state.remove();
     manager.stopDeviceScan();
     manager.destroy();

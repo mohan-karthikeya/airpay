@@ -72,6 +72,21 @@ This is one payment, not a success rate. An earlier attempt reached the second
 phone but was never submitted. The cause is not known yet, so the MESH tab now
 shows why a payment was not submitted.
 
+### Several payments in a row
+
+On 27 December 2026 a second payment was confirmed, but a third sent soon after was
+not heard by the other phone. Two weaknesses were found and changed:
+
+- **Airtime:** every message had an equal share for an hour, so old payments slowed
+  down new ones. In a simulation with ten payments sent two minutes apart and half
+  of the packets lost, the tenth arrived within two minutes in 7 of 30 runs. New
+  messages now get at least half the packets, and it arrives in 30 of 30.
+- **Scanning:** Android can stop delivering scan results without an error. The app
+  now restarts its scan when it fails, hears nothing for 30 seconds, or is 10
+  minutes old. This is the likely cause of the third payment's problem, not a proven one.
+
+These changes have not been tested on phones yet.
+
 ## What it fixes
 
 | Problem in the original | Solution |

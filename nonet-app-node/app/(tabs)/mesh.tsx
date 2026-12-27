@@ -5,7 +5,7 @@ import { useBle } from '@/contexts/BleContext';
 import { MessageKind } from '@/lib/mesh';
 
 export default function MeshScreen(): React.JSX.Element {
-  const { hasInternet, isGateway, radioOn, setRadioOn, problem, activity, getNote } = useBle();
+  const { hasInternet, isGateway, radioOn, setRadioOn, problem, activity, lastHeardAt, getNote } = useBle();
 
   let role = 'Offline: passing payments between nearby phones.';
   if (isGateway) role = 'Online: submitting nearby payments to the blockchain.';
@@ -19,6 +19,13 @@ export default function MeshScreen(): React.JSX.Element {
           <Switch value={radioOn} onValueChange={setRadioOn} />
         </View>
         <Text>{radioOn ? role : 'Off: this phone cannot send or pass on payments.'}</Text>
+        {radioOn && (
+          <Text>
+            {lastHeardAt
+              ? `Last heard another phone at ${new Date(lastHeardAt).toLocaleTimeString()}`
+              : 'No other phone heard yet'}
+          </Text>
+        )}
         {radioOn && problem && <Text style={styles.problem}>{problem}</Text>}
       </Surface>
 

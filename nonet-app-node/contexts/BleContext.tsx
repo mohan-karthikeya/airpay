@@ -22,6 +22,8 @@ interface BleContextType {
   /** The latest Bluetooth problem, or null. */
   problem: string | null;
   activity: MeshActivity[];
+  /** When a packet last arrived (milliseconds), or null. */
+  lastHeardAt: number | null;
   /** What this phone last did with a message, or why it could not. */
   getNote: (id: string) => string | undefined;
   pay: (payment: Payment) => string;
@@ -44,6 +46,8 @@ export const BleProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [problem, setProblem] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const changed = useRef(false);
+  const [lastHeardAt, setLastHeardAt] = useState<number | null>(null);
+  const heardAt = useRef<number | null>(null);
 
   const [{ node, chain, service }] = useState(() => {
     const node = new MeshNode();
@@ -71,6 +75,7 @@ export const BleProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const timer = setInterval(() => {
       if (!changed.current) return;
       changed.current = false;
+      setLastHeardAt(heardAt.current);
       setVersion((n) => n + 1);
     }, 500);
     return () => clearInterval(timer);
@@ -96,6 +101,7 @@ export const BleProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       stop = startRadio(node, {
         onFrame: () => {
           changed.current = true;
+          heardAt.current = Date.now();
         },
         onMessage: (message) => {
           service.handleMessage(message);
@@ -120,6 +126,7 @@ export const BleProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setRadioOn,
       problem,
       activity: node.list(),
+      lastHeardAt,
       getNote: (id) => service.note(id),
       pay: (payment) => service.pay(payment),
       getPayment: (id) => service.get(id),
@@ -127,7 +134,7 @@ export const BleProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }),
     // version changes whenever the node or a payment does.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [hasInternet, chain, radioOn, problem, node, service, version]
+    [hasInternet, chain, radioOn, problem, node, service, lastHeardAt, version]
   );
 
   return <BleContext.Provider value={value}>{children}</BleContext.Provider>;
