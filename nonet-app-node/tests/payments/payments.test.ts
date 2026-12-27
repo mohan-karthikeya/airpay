@@ -330,3 +330,17 @@ test('a transaction only counts if it moved exactly this payment', () => {
   assert.ok(!containsPayment(receipt({ ...payment, nonce: REAL_HASH }), payment), 'another payment');
   assert.ok(!containsPayment({ status: 1, logs: [] } as never, payment), 'no events');
 });
+
+test('a gateway stops sending a payment once it is on the blockchain, but sends the receipt', async () => {
+  const { phone } = setup();
+  const [sender, gateway] = [phone(), phone(true)];
+  await gateway.service.setOnline(true);
+  const id = sender.service.pay(samplePayment());
+  await exchange([sender, gateway]);
+
+  const kinds = (p: Phone) => p.node.list().filter((m) => m.broadcasting).map((m) => m.kind);
+  assert.deepEqual(kinds(gateway), [MessageKind.Receipt]);
+  // The sender keeps sending, because the receipt could be fake, but does not pass its own receipt on.
+  assert.equal(sender.service.get(id)?.status, 'reported');
+  assert.deepEqual(kinds(sender), [MessageKind.Payment]);
+});

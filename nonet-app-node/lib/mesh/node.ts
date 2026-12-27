@@ -35,7 +35,11 @@ interface Stored {
   /** Empty when we should not broadcast this message. */
   frames: Uint8Array[];
   nextFrame: number;
+  /** Frames broadcast so far, so newer messages can be given more turns. */
+  sent: number;
 }
+
+const repeats = (entry: Stored) => entry.sent / entry.frames.length;
 
 export interface MeshActivity {
   id: string;
@@ -48,6 +52,7 @@ export interface MeshActivity {
 export class MeshNode {
   private partials = new Map<string, PartialMessage>();
   private stored = new Map<string, Stored>();
+  private favourNewest = false;
 
   /** Creates a message and starts broadcasting it. */
   send(
@@ -71,6 +76,7 @@ export class MeshNode {
       heardHops: null,
       frames: toFrames(message, hops),
       nextFrame: 0,
+      sent: 0,
     });
     return message;
   }
@@ -124,23 +130,34 @@ export class MeshNode {
       heardHops: partial.hopsLeft,
       frames: partial.hopsLeft > 0 ? toFrames(message, partial.hopsLeft - 1) : [],
       nextFrame: 0,
+      sent: 0,
     });
     return message;
   }
 
-  /** The next frame to broadcast, taking turns between messages, or null if idle. */
+  /**
+   * The next frame to broadcast, or null if idle. Every second frame comes from the
+   * message repeated the fewest times, so a new payment is not held up by old ones.
+   * The other frames take turns between all messages, so none is starved.
+   */
   nextFrame(now: number): Uint8Array | null {
     this.removeExpired(now);
-    for (const [id, entry] of this.stored) {
+    this.favourNewest = !this.favourNewest;
+    let chosen: Stored | null = null;
+    for (const entry of this.stored.values()) {
       if (entry.frames.length === 0) continue;
-      const frame = entry.frames[entry.nextFrame];
-      entry.nextFrame = (entry.nextFrame + 1) % entry.frames.length;
-      // Move to the back of the queue so other messages get a turn.
-      this.stored.delete(id);
-      this.stored.set(id, entry);
-      return frame;
+      if (!chosen || repeats(entry) < repeats(chosen)) chosen = entry;
+      if (!this.favourNewest) break; // The first in the queue has waited longest.
     }
-    return null;
+    if (!chosen) return null;
+
+    const frame = chosen.frames[chosen.nextFrame];
+    chosen.nextFrame = (chosen.nextFrame + 1) % chosen.frames.length;
+    chosen.sent++;
+    // Move to the back of the queue so other messages get a turn.
+    this.stored.delete(chosen.message.id);
+    this.stored.set(chosen.message.id, chosen);
+    return frame;
   }
 
   /** Stops broadcasting a message but remembers it, so copies are still ignored. */

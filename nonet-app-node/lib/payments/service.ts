@@ -177,7 +177,10 @@ export class PaymentService {
   private async handleReceipt(message: MeshMessage): Promise<void> {
     const receipt = decodeReceipt(message.payload);
     const entry = this.tracked.get(receipt.paymentId);
-    if (entry) await this.addClaim(entry, receipt.txHash);
+    if (!entry) return;
+    // It has reached the phone it was meant for, so passing it on only uses airtime.
+    this.node.stop(message.id);
+    await this.addClaim(entry, receipt.txHash);
   }
 
   /** Records a report that a payment was submitted, or refused if there is no hash. */
@@ -216,6 +219,9 @@ export class PaymentService {
           continue;
         }
         this.toSubmit.delete(id);
+        // It is on the blockchain, so other phones do not need it. Our own payment is
+        // stopped in checkClaims, once it is confirmed.
+        if (outcome.result !== 'refused' && !this.tracked.has(id)) this.node.stop(id);
         if (outcome.result === 'already-used') {
           this.setNote(id, 'Already on the blockchain');
           continue;

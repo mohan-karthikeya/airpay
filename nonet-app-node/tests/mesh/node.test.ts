@@ -162,3 +162,17 @@ test('several messages take turns', () => {
   const ids = [1, 2, 3].map(() => decodeFrame(node.nextFrame(NOW)!)!.id);
   assert.equal(new Set(ids).size, 3);
 });
+
+test('a new message gets at least half the frames, and old ones still get turns', () => {
+  const node = new MeshNode();
+  for (let i = 0; i < 6; i++) node.send(MessageKind.Payment, new Uint8Array(100).fill(i), EXPIRY, NOW);
+  for (let i = 0; i < 2000; i++) node.nextFrame(NOW);
+  const fresh = node.send(MessageKind.Payment, new Uint8Array(100).fill(99), EXPIRY, NOW);
+  const counts = new Map<string, number>();
+  for (let i = 0; i < 100; i++) {
+    const { id } = decodeFrame(node.nextFrame(NOW)!)!;
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  assert.ok(counts.get(fresh.id)! >= 50, `new message got ${counts.get(fresh.id)} of 100`);
+  assert.equal(counts.size, 7, 'every message was sent');
+});
