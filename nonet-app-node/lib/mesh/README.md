@@ -6,8 +6,8 @@ original NONET encoding, which is kept in `tests/mesh/original-nonet.ts` only fo
 comparison.
 
 **Status:** the protocol works between two real Android phones and in simulation.
-The main app now uses it, but a full payment through the main app has not been
-tested on phones yet.
+The main app uses it, and a phone in airplane mode has made a payment that was
+confirmed on Flow testnet (see below).
 
 ## How the app uses it
 
@@ -53,6 +53,24 @@ payment out, the signature check, and a receipt back.
 All 30 signatures were valid. With 10 payments per setting, the differences are
 only a guide. The 86.3 s time was the first payment of the first run and is
 unexplained. The original protocol has not been timed on these phones.
+
+### A confirmed offline payment
+
+27 December 2026, using the main app:
+
+| | Phone | Connection |
+|---|---|---|
+| Paying | Samsung A35, Android 14 | Airplane mode, Bluetooth on |
+| Submitting | Redmi Note 14 5G, Android 15 | Wi-Fi |
+
+The paying phone sent 0.5 MESH. The transaction was on the blockchain about 22
+seconds after signing, and the submitting phone paid the fee. After going back
+online, the paying phone found the transaction itself and showed "Confirmed":
+[view the transaction](https://evm-testnet.flowscan.io/tx/0x71e7c191d4297af0e656dce0ffccdb279f42e55184f3bf1308f3cf0398ae632b).
+
+This is one payment, not a success rate. An earlier attempt reached the second
+phone but was never submitted. The cause is not known yet, so the MESH tab now
+shows why a payment was not submitted.
 
 ## What it fixes
 

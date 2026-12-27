@@ -4,6 +4,7 @@
 >
 > **Changes in this fork** by [Mohan Karthikeya](https://github.com/mohan-karthikeya) ([full diff](https://github.com/team-somehow/nonet/compare/main...mohan-karthikeya:nonet:main)):
 > - New Bluetooth mesh protocol, written from scratch: 13 packets per payment instead of 93 ([design and results](nonet-app-node/lib/mesh/README.md))
+> - Tested on two phones: one in airplane mode paid through the other, and the payment was [confirmed on Flow testnet](https://evm-testnet.flowscan.io/tx/0x71e7c191d4297af0e656dce0ffccdb279f42e55184f3bf1308f3cf0398ae632b)
 > - A payment is shown as confirmed only after the sender's phone finds it on the blockchain
 > - Decimal token amounts work
 > - New token contract that stops a stranger from blocking a payment by copying its nonce ([details](token/README.md))
