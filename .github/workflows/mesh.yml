@@ -1,4 +1,4 @@
-name: Mesh protocol
+name: AirPay
 
 on:
   push:
@@ -37,7 +37,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: nonet-app-apk
+          - name: airpay-apk
             mesh-test: "0"
           - name: mesh-test-apk
             mesh-test: "1"
