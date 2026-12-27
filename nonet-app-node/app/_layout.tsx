@@ -173,8 +173,8 @@ export default function RootLayout() {
   }, []);
   return (
     <PaperProvider theme={neoBrutalismPaperTheme as ThemeProp}>
-      <BleProvider>
-        <WalletProvider>
+      <WalletProvider>
+        <BleProvider>
           <ThemeProvider value={CustomLightTheme}>
             <Stack>
               <Stack.Screen name="index" options={{ headerShown: false }} />
@@ -191,10 +191,12 @@ export default function RootLayout() {
                 }}
               />
               <Stack.Screen
-                name="transaction-success"
+                name="payment"
                 options={{
-                  title: 'Transaction Success',
-                  headerShown: false,
+                  title: 'Payment',
+                  headerShown: true,
+                  headerStyle: { backgroundColor: Colors.light.background },
+                  headerTintColor: Colors.light.text,
                 }}
               />
               <Stack.Screen
@@ -218,8 +220,8 @@ export default function RootLayout() {
             </Stack>
             <StatusBar style="dark" />
           </ThemeProvider>
-        </WalletProvider>
-      </BleProvider>
+        </BleProvider>
+      </WalletProvider>
     </PaperProvider>
   );
 }

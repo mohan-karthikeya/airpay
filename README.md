@@ -3,12 +3,15 @@
 > **This is a modified fork of [NONET](https://github.com/team-somehow/nonet), built by [team-somehow](https://github.com/team-somehow).** The idea, app, contracts and protocol are their work.
 >
 > **Changes in this fork** by [Mohan Karthikeya](https://github.com/mohan-karthikeya) ([full diff](https://github.com/team-somehow/nonet/compare/main...mohan-karthikeya:nonet:main)):
-> - Bluetooth broadcasts wait for each packet to finish, and online nodes now relay confirmations
-> - Decimal token amounts work, and the sender tracks its broadcast by ID
+> - New Bluetooth mesh protocol, written from scratch: 13 packets per payment instead of 93 ([design and results](nonet-app-node/lib/mesh/README.md))
+> - Tested on two phones: one in airplane mode paid through the other, and the payment was [confirmed on Flow testnet](https://evm-testnet.flowscan.io/tx/0x71e7c191d4297af0e656dce0ffccdb279f42e55184f3bf1308f3cf0398ae632b)
+> - A payment is shown as confirmed only after the sender's phone finds it on the blockchain
+> - Decimal token amounts work
+> - New token contract that stops a stranger from blocking a payment by copying its nonce ([details](token/README.md))
 > - Android Bluetooth and camera permission handling corrected
 > - Wallet and address code uses `ethers`
 > - All 11 TypeScript errors fixed
-> - Hardcoded test wallet key replaced with environment variables (see the `.env.example` files)
+> - Hardcoded test wallet key removed: online phones pay fees from their own wallet, and the scripts use environment variables
 
 > **Revolutionary application enabling cryptocurrency transactions through Bluetooth Low Energy mesh networking - no internet required!**
 
@@ -252,6 +255,10 @@ Each device maintains a master state of all active messages:
 - **Ethereum Sepolia** (Chain ID: 11155111)
 
 #### Smart Contract Addresses
+
+- **This fork's test token (MESH), Flow Testnet**: [`0x3A0C142aC58DD38B226CE5B53ea74f0Af5c2712F`](https://evm-testnet.flowscan.io/address/0x3A0C142aC58DD38B226CE5B53ea74f0Af5c2712F)
+
+From the original project:
 
 - **Hedera Testnet**: [`0xc6C46289fA5FdC583Cdb5e5C2900af4333423787`](https://hashscan.io/testnet/contract/0.0.6915692)
 - **Flow Testnet**: [`0xc7a5Fd47Bc5725600E03124263056C897fb96b6c`](https://evm-testnet.flowscan.io/address/0xc7a5Fd47Bc5725600E03124263056C897fb96b6c)
